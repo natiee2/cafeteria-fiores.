@@ -1,12 +1,17 @@
 from django.db.models import Q
-from rest_framework import status, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Categoria, Producto
 from .permissions import EsEncargadoOSoloLectura
-from .serializers import CategoriaSerializer, ProductoSerializer, UsuarioSerializer
+from .serializers import (
+    CategoriaSerializer,
+    PedidoSerializer,
+    ProductoSerializer,
+    UsuarioSerializer,
+)
 
 
 class MeView(APIView):
@@ -72,3 +77,8 @@ class ProductoViewSet(viewsets.ModelViewSet):
             )
         self.perform_destroy(producto)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PedidoViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+    # Por ahora solo se pueden crear pedidos (POST /api/pedidos/)
+    serializer_class = PedidoSerializer
