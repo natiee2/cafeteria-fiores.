@@ -1,7 +1,8 @@
+from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from cafeteria.models import Categoria, Producto, Usuario
+from cafeteria.models import Categoria, Producto
 
 # categoría: [(nombre, precio, stock, disponible)]
 CATALOGO = {
@@ -35,11 +36,11 @@ CATALOGO = {
     ],
 }
 
-# Usuarios solo de prueba (se publican en el README): (usuario, clave, rol)
+# Usuarios solo de prueba (se publican en el README): (usuario, clave, es_encargado)
 USUARIOS = [
-    ("encargado", "Fiores.Encargado1", Usuario.Rol.ENCARGADO),
-    ("cliente1", "Fiores.Cliente1", Usuario.Rol.CLIENTE),
-    ("cliente2", "Fiores.Cliente2", Usuario.Rol.CLIENTE),
+    ("encargado", "Fiores.Encargado1", True),
+    ("cliente1", "Fiores.Cliente1", False),
+    ("cliente2", "Fiores.Cliente2", False),
 ]
 
 
@@ -64,10 +65,10 @@ class Command(BaseCommand):
                 )
                 numero += 1
 
-        for username, clave, rol in USUARIOS:
-            usuario, _ = Usuario.objects.get_or_create(username=username)
-            usuario.rol = rol
+        for username, clave, es_encargado in USUARIOS:
+            usuario, _ = User.objects.get_or_create(username=username)
+            usuario.is_staff = es_encargado  # el encargado es is_staff
             usuario.set_password(clave)  # guarda la clave cifrada (hash)
             usuario.save()
 
-        self.stdout.write(self.style.SUCCESS("Datos de prueba cargados")) 
+        self.stdout.write(self.style.SUCCESS("Datos de prueba cargados"))

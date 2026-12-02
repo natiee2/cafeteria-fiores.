@@ -1,21 +1,28 @@
 import re
 
+from django.contrib.auth.models import User
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Categoria, DetallePedido, Pedido, Producto, Usuario
+from .models import Categoria, DetallePedido, Pedido, Producto
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
+    rol = serializers.SerializerMethodField()
+
     class Meta:
-        model = Usuario
+        model = User
         fields = ["id", "username", "rol"]
+
+    def get_rol(self, usuario):
+        # El encargado es un usuario con is_staff; el resto son clientes
+        return "encargado" if usuario.is_staff else "cliente"
 
 
 class CategoriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria
-        fields = ["id", "nombre"]
+        fields = ["id", "nombre", "descripcion", "activa"]
 
 
 class ProductoSerializer(serializers.ModelSerializer):
@@ -55,9 +62,9 @@ class DetallePedidoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DetallePedido
-        fields = ["producto", "producto_nombre", "cantidad", "precio_unitario"]
-        # El precio NO lo envía el cliente: se toma del producto al confirmar
-        read_only_fields = ["precio_unitario"]
+        fields = ["producto", "producto_nombre", "cantidad", "precio_unitario", "subtotal"]
+        # El precio y el subtotal NO los envía el cliente: se calculan al confirmar
+        read_only_fields = ["precio_unitario", "subtotal"]
         extra_kwargs = {
             "cantidad": {
                 "min_value": 1,
@@ -75,14 +82,14 @@ class PedidoSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "cliente",
-            "creado",
+            "fecha",
             "hora_retiro",
             "observacion",
             "estado",
             "total",
             "detalles",
         ]
-        read_only_fields = ["estado", "total", "creado"]
+        read_only_fields = ["estado", "total", "fecha"]
 
     def validate_detalles(self, detalles):
         if not detalles:
@@ -105,7 +112,7 @@ class PedidoSerializer(serializers.ModelSerializer):
             producto = Producto.objects.select_for_update().get(pk=item["producto"].pk)
             cantidad = item["cantidad"]
 
-            if not producto.disponible:
+            if not producto.disponible or not producto.categoria.activa:
                 raise serializers.ValidationError(
                     {"detalles": f"El producto {producto.nombre} no está disponible."}
                 )
@@ -119,13 +126,15 @@ class PedidoSerializer(serializers.ModelSerializer):
 
             producto.stock -= cantidad
             producto.save(update_fields=["stock"])
+            subtotal = producto.precio * cantidad
             DetallePedido.objects.create(
                 pedido=pedido,
                 producto=producto,
                 cantidad=cantidad,
                 precio_unitario=producto.precio,
+                subtotal=subtotal,
             )
-            total += producto.precio * cantidad
+            total += subtotal
 
         pedido.total = total
         pedido.save(update_fields=["total"])

@@ -1,10 +1,8 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from .models import Usuario
-
 
 class EsEncargadoOSoloLectura(BasePermission):
-    """Cualquier usuario con sesión puede leer; solo el encargado puede modificar."""
+    """Cualquier usuario con sesión puede leer; solo el encargado (is_staff) puede modificar."""
 
     message = "Solo el encargado puede modificar el catálogo."
 
@@ -13,4 +11,4 @@ class EsEncargadoOSoloLectura(BasePermission):
             return False
         if request.method in SAFE_METHODS:  # GET, HEAD, OPTIONS
             return True
-        return request.user.rol == Usuario.Rol.ENCARGADO
+        return request.user.is_staff

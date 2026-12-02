@@ -1,17 +1,11 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import User
 from django.db import models
-
-
-class Usuario(AbstractUser):
-    class Rol(models.TextChoices):
-        CLIENTE = "cliente", "Cliente"
-        ENCARGADO = "encargado", "Encargado"
-
-    rol = models.CharField(max_length=10, choices=Rol.choices, default=Rol.CLIENTE)
 
 
 class Categoria(models.Model):
     nombre = models.CharField(max_length=50, unique=True)
+    descripcion = models.TextField(blank=True)
+    activa = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["nombre"]
@@ -21,14 +15,15 @@ class Categoria(models.Model):
 
 
 class Producto(models.Model):
-    codigo = models.CharField(max_length=7, unique=True)
+    categoria = models.ForeignKey(
+        Categoria, on_delete=models.PROTECT, related_name="productos"
+    )
+    codigo = models.CharField(max_length=10, unique=True)
     nombre = models.CharField(max_length=100)
     precio = models.PositiveIntegerField()
     stock = models.PositiveIntegerField(default=0)
     disponible = models.BooleanField(default=True)
-    categoria = models.ForeignKey(
-        Categoria, on_delete=models.PROTECT, related_name="productos"
-    )
+    creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["codigo"]
@@ -45,25 +40,29 @@ class Pedido(models.Model):
         ENTREGADO = "entregado", "Entregado"
         CANCELADO = "cancelado", "Cancelado"
 
-    cliente = models.ForeignKey(
-        Usuario, on_delete=models.PROTECT, related_name="pedidos"
-    )
-    creado = models.DateTimeField(auto_now_add=True)
+    cliente = models.ForeignKey(User, on_delete=models.PROTECT, related_name="pedidos")
+    fecha = models.DateTimeField(auto_now_add=True)
     hora_retiro = models.TimeField()
-    observacion = models.CharField(max_length=200, blank=True)
     estado = models.CharField(
         max_length=15, choices=Estado.choices, default=Estado.PENDIENTE
     )
     total = models.PositiveIntegerField(default=0)
+    observacion = models.TextField(blank=True)
 
     class Meta:
-        ordering = ["-creado"]
+        ordering = ["-fecha"]
 
 
 class DetallePedido(models.Model):
-    pedido = models.ForeignKey(
-        Pedido, on_delete=models.CASCADE, related_name="detalles"
-    )
+    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="detalles")
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
     cantidad = models.PositiveIntegerField()
     precio_unitario = models.PositiveIntegerField()
+    subtotal = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["pedido", "producto"], name="detalle_unico_pedido_producto"
+            )
+        ]
