@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Categoria, Producto
+from .permissions import EsEncargadoOSoloLectura
 from .serializers import CategoriaSerializer, ProductoSerializer, UsuarioSerializer
 
 
@@ -17,6 +18,7 @@ class MeView(APIView):
 class CategoriaViewSet(viewsets.ModelViewSet):
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
+    permission_classes = [EsEncargadoOSoloLectura]
 
     def destroy(self, request, *args, **kwargs):
         categoria = self.get_object()
@@ -31,6 +33,7 @@ class CategoriaViewSet(viewsets.ModelViewSet):
 
 class ProductoViewSet(viewsets.ModelViewSet):
     serializer_class = ProductoSerializer
+    permission_classes = [EsEncargadoOSoloLectura]
 
     def get_queryset(self):
         queryset = Producto.objects.select_related("categoria")
