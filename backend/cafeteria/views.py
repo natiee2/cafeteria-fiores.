@@ -1,4 +1,6 @@
+from django.db.models import Q
 from rest_framework import status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -28,5 +30,32 @@ class CategoriaViewSet(viewsets.ModelViewSet):
 
 
 class ProductoViewSet(viewsets.ModelViewSet):
-    queryset = Producto.objects.select_related("categoria")
     serializer_class = ProductoSerializer
+
+    def get_queryset(self):
+        queryset = Producto.objects.select_related("categoria")
+        params = self.request.query_params
+
+        # ?search=latte  -> busca en el nombre o en el código
+        buscar = params.get("search")
+        if buscar:
+            queryset = queryset.filter(
+                Q(nombre__icontains=buscar) | Q(codigo__icontains=buscar)
+            )
+
+        # ?categoria=3  -> id de la categoría
+        categoria = params.get("categoria")
+        if categoria:
+            if not categoria.isdigit():
+                raise ValidationError({"categoria": "Debe ser el número (id) de una categoría."})
+            queryset = queryset.filter(categoria_id=int(categoria))
+
+        # ?disponible=true | false
+        disponible = params.get("disponible")
+        if disponible is not None:
+            valores = {"true": True, "1": True, "false": False, "0": False}
+            if disponible.lower() not in valores:
+                raise ValidationError({"disponible": "Use true o false."})
+            queryset = queryset.filter(disponible=valores[disponible.lower()])
+
+        return queryset
