@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Categoria, Producto
+from .models import Categoria, Pedido, Producto
 from .permissions import EsEncargadoOSoloLectura
 from .serializers import (
     CategoriaSerializer,
@@ -79,6 +79,20 @@ class ProductoViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class PedidoViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
-    # Por ahora solo se pueden crear pedidos (POST /api/pedidos/)
+class PedidoViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
     serializer_class = PedidoSerializer
+
+    def get_queryset(self):
+        pedidos = Pedido.objects.select_related("cliente").prefetch_related(
+            "detalles__producto"
+        )
+        usuario = self.request.user
+        if usuario.is_staff:
+            return pedidos
+        # Un cliente solo "ve" sus pedidos: si pide uno ajeno, no existe para él (404)
+        return pedidos.filter(cliente=usuario)
