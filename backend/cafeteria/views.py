@@ -2,8 +2,8 @@ from rest_framework import status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Categoria
-from .serializers import CategoriaSerializer, UsuarioSerializer
+from .models import Categoria, Producto
+from .serializers import CategoriaSerializer, ProductoSerializer, UsuarioSerializer
 
 
 class MeView(APIView):
@@ -25,3 +25,8 @@ class CategoriaViewSet(viewsets.ModelViewSet):
             )
         self.perform_destroy(categoria)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProductoViewSet(viewsets.ModelViewSet):
+    queryset = Producto.objects.select_related("categoria")
+    serializer_class = ProductoSerializer
