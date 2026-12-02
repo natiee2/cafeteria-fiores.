@@ -59,3 +59,13 @@ class ProductoViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(disponible=valores[disponible.lower()])
 
         return queryset
+
+    def destroy(self, request, *args, **kwargs):
+        producto = self.get_object()
+        if producto.detallepedido_set.exists():
+            return Response(
+                {"detail": "No se puede eliminar el producto porque figura en uno o más pedidos."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        self.perform_destroy(producto)
+        return Response(status=status.HTTP_204_NO_CONTENT)
