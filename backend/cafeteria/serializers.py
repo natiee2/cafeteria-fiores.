@@ -1,7 +1,10 @@
 import re
+from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Categoria, DetallePedido, Pedido, Producto
@@ -91,12 +94,39 @@ class PedidoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["estado", "total", "fecha"]
 
+    def validate_hora_retiro(self, hora):
+        # Regla 1: entre la apertura y el cierre (08:00 a 18:00 por defecto)
+        if not settings.HORA_APERTURA <= hora <= settings.HORA_CIERRE:
+            raise serializers.ValidationError(
+                f"La hora de retiro debe estar entre las {settings.HORA_APERTURA:%H:%M} "
+                f"y las {settings.HORA_CIERRE:%H:%M}."
+            )
+        # Regla 2: al menos 20 minutos después de la hora actual
+        ahora = timezone.localtime()
+        minimo = ahora + timedelta(minutes=settings.MINUTOS_ANTICIPACION)
+        retiro = ahora.replace(
+            hour=hora.hour, minute=hora.minute, second=hora.second, microsecond=0
+        )
+        if retiro < minimo:
+            raise serializers.ValidationError(
+                f"La hora de retiro debe ser al menos {settings.MINUTOS_ANTICIPACION} "
+                "minutos después de la hora actual."
+            )
+        return hora
+
     def validate_detalles(self, detalles):
         if not detalles:
             raise serializers.ValidationError("El pedido debe incluir al menos un producto.")
         ids = [d["producto"].id for d in detalles]
         if len(ids) != len(set(ids)):
             raise serializers.ValidationError("Un producto no puede repetirse en el pedido.")
+        # Regla 3: máximo 10 unidades en total
+        unidades = sum(d["cantidad"] for d in detalles)
+        if unidades > settings.MAX_UNIDADES_PEDIDO:
+            raise serializers.ValidationError(
+                f"Un pedido no puede tener más de {settings.MAX_UNIDADES_PEDIDO} "
+                f"unidades en total (enviaste {unidades})."
+            )
         return detalles
 
     @transaction.atomic  # todo o nada: si algo falla, se deshace todo

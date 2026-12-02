@@ -1,5 +1,5 @@
 import os
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -64,3 +64,9 @@ TIME_ZONE = "America/Santiago"
 USE_I18N = True
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Reglas de los pedidos (el horario se puede cambiar con variables de entorno)
+HORA_APERTURA = time.fromisoformat(os.environ.get("HORA_APERTURA", "08:00"))
+HORA_CIERRE = time.fromisoformat(os.environ.get("HORA_CIERRE", "18:00"))
+MINUTOS_ANTICIPACION = 20
+MAX_UNIDADES_PEDIDO = 10
