@@ -3,7 +3,7 @@ import { apiFetch } from './api'
 
 const pesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' })
 
-export default function Catalogo() {
+export default function Catalogo({ puedeComprar, carrito, onCambiar }) {
   const [productos, setProductos] = useState([])
   const [categorias, setCategorias] = useState([])
   const [buscar, setBuscar] = useState('')
@@ -79,11 +79,20 @@ export default function Catalogo() {
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {productos.map((p) => {
               const agotado = p.stock === 0
+              const enCarrito = carrito.find((c) => c.id === p.id)?.cantidad || 0
               return (
                 <li key={p.id} style={{ padding: 8, opacity: agotado || !p.disponible ? 0.5 : 1 }}>
                   <strong>{p.nombre}</strong> ({p.codigo}) - {pesos.format(p.precio)}
                   {agotado && <em> · Agotado</em>}
                   {!agotado && !p.disponible && <em> · No disponible</em>}
+                  {puedeComprar && !agotado && p.disponible && (
+                    <>
+                      {' '}
+                      <button disabled={enCarrito >= p.stock} onClick={() => onCambiar(p, 1)}>
+                        Agregar
+                      </button>
+                    </>
+                  )}
                 </li>
               )
             })}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Login from './Login'
 import Catalogo from './Catalogo'
+import Carrito from './Carrito'
 import Menu from './Menu'
 import { apiFetch, cerrarSesion } from './api'
 
@@ -9,10 +10,12 @@ export default function App() {
   const [conSesion, setConSesion] = useState(() => !!localStorage.getItem('access'))
   const [usuario, setUsuario] = useState(null)
   const [error, setError] = useState('')
+  const [carrito, setCarrito] = useState([])
 
   useEffect(() => {
     const salir = () => {
       setUsuario(null)
+      setCarrito([])
       setConSesion(false)
     }
     window.addEventListener('sesion-expirada', salir)
@@ -33,21 +36,36 @@ export default function App() {
   function cerrar() {
     cerrarSesion()
     setUsuario(null)
+    setCarrito([])
     setConSesion(false)
   }
 
-  // Exige sesión y, si se pide, el rol de encargado
-  function protegida(pagina, soloEncargado = false) {
+  // Suma o resta unidades de un producto; si llega a 0, lo quita
+  function cambiarCantidad(producto, cambio) {
+    setCarrito((actual) => {
+      if (!actual.some((p) => p.id === producto.id)) {
+        return [...actual, { ...producto, cantidad: cambio }]
+      }
+      return actual
+        .map((p) => (p.id === producto.id ? { ...p, cantidad: p.cantidad + cambio } : p))
+        .filter((p) => p.cantidad > 0)
+    })
+  }
+
+  const unidades = carrito.reduce((suma, p) => suma + p.cantidad, 0)
+
+  // Exige sesión y, si se pide, un rol
+  function protegida(pagina, rol) {
     if (!conSesion) return <Navigate to="/login" replace />
     if (error) return <p role="alert">{error}</p>
     if (!usuario) return <p>Cargando...</p>
 
-    const denegado = soloEncargado && usuario.rol !== 'encargado'
+    const denegado = rol && usuario.rol !== rol
     return (
       <>
-        <Menu usuario={usuario} onSalir={cerrar} />
+        <Menu usuario={usuario} unidades={unidades} onSalir={cerrar} />
         {denegado ? (
-          <p role="alert">Acceso denegado: esta sección es solo para el encargado.</p>
+          <p role="alert">Acceso denegado: esta sección es solo para el {rol}.</p>
         ) : (
           pagina
         )}
@@ -64,8 +82,21 @@ export default function App() {
             conSesion ? <Navigate to="/" replace /> : <Login onLogin={() => setConSesion(true)} />
           }
         />
-        <Route path="/" element={protegida(<Catalogo />)} />
-        <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, true)} />
+        <Route
+          path="/"
+          element={protegida(
+            <Catalogo
+              puedeComprar={usuario?.rol === 'cliente'}
+              carrito={carrito}
+              onCambiar={cambiarCantidad}
+            />
+          )}
+        />
+        <Route
+          path="/carrito"
+          element={protegida(<Carrito carrito={carrito} onCambiar={cambiarCantidad} />, 'cliente')}
+        />
+        <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, 'encargado')} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
