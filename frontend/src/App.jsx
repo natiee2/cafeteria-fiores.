@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Login from './Login'
-import { apiFetch } from './api'
+import Menu from './Menu'
+import { apiFetch, cerrarSesion } from './api'
 
 export default function App() {
   const [conSesion, setConSesion] = useState(() => !!localStorage.getItem('access'))
@@ -28,15 +29,29 @@ export default function App() {
       .catch(() => setError('No se pudo conectar con el servidor.'))
   }, [conSesion])
 
+  function cerrar() {
+    cerrarSesion()
+    setUsuario(null)
+    setConSesion(false)
+  }
+
   // Exige sesión y, si se pide, el rol de encargado
   function protegida(pagina, soloEncargado = false) {
     if (!conSesion) return <Navigate to="/login" replace />
     if (error) return <p role="alert">{error}</p>
     if (!usuario) return <p>Cargando...</p>
-    if (soloEncargado && usuario.rol !== 'encargado') {
-      return <p role="alert">Acceso denegado: esta sección es solo para el encargado.</p>
-    }
-    return pagina
+
+    const denegado = soloEncargado && usuario.rol !== 'encargado'
+    return (
+      <>
+        <Menu usuario={usuario} onSalir={cerrar} />
+        {denegado ? (
+          <p role="alert">Acceso denegado: esta sección es solo para el encargado.</p>
+        ) : (
+          pagina
+        )}
+      </>
+    )
   }
 
   return (
