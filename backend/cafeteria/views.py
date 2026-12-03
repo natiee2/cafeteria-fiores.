@@ -1,5 +1,7 @@
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -96,3 +98,28 @@ class PedidoViewSet(
             return pedidos
         # Un cliente solo "ve" sus pedidos: si pide uno ajeno, no existe para él (404)
         return pedidos.filter(cliente=usuario)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic  # todo o nada: o se cancela y se repone el stock, o no pasa nada
+    def cancelar(self, request, pk=None):
+        pedido = self.get_object()  # 404 si el pedido no es del cliente
+        pedido = Pedido.objects.select_for_update().get(pk=pedido.pk)
+
+        if pedido.estado != Pedido.Estado.PENDIENTE:
+            return Response(
+                {
+                    "detail": "Solo se puede cancelar un pedido Pendiente "
+                    f"(estado actual: {pedido.get_estado_display()})."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        # Se repone el stock de cada producto del pedido
+        for detalle in pedido.detalles.all():
+            producto = Producto.objects.select_for_update().get(pk=detalle.producto_id)
+            producto.stock += detalle.cantidad
+            producto.save(update_fields=["stock"])
+
+        pedido.estado = Pedido.Estado.CANCELADO
+        pedido.save(update_fields=["estado"])
+        return Response(self.get_serializer(pedido).data)
