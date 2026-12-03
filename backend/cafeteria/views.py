@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,6 +16,14 @@ from .serializers import (
     ProductoSerializer,
     UsuarioSerializer,
 )
+
+# Orden en que avanza un pedido (no se puede retroceder ni saltarse estados)
+FLUJO_ESTADOS = [
+    Pedido.Estado.PENDIENTE,
+    Pedido.Estado.EN_PREPARACION,
+    Pedido.Estado.LISTO,
+    Pedido.Estado.ENTREGADO,
+]
 
 
 class MeView(APIView):
@@ -139,5 +148,46 @@ class PedidoViewSet(
             producto.save(update_fields=["stock"])
 
         pedido.estado = Pedido.Estado.CANCELADO
+        pedido.save(update_fields=["estado"])
+        return Response(self.get_serializer(pedido).data)
+
+    @action(
+        detail=True,
+        methods=["patch"],
+        url_path="estado",
+        permission_classes=[IsAdminUser],  # solo el encargado (is_staff); el cliente recibe 403
+    )
+    @transaction.atomic
+    def cambiar_estado(self, request, pk=None):
+        pedido = Pedido.objects.select_for_update().get(pk=self.get_object().pk)
+        nuevo = request.data.get("estado")
+
+        if nuevo not in Pedido.Estado.values:
+            raise ValidationError(
+                {"estado": "Estado no válido. Use: " + ", ".join(Pedido.Estado.values) + "."}
+            )
+
+        # Un pedido cancelado o entregado ya no cambia de estado
+        if pedido.estado not in FLUJO_ESTADOS or pedido.estado == FLUJO_ESTADOS[-1]:
+            return Response(
+                {
+                    "detail": f"El pedido está {pedido.get_estado_display()} "
+                    "y ya no puede cambiar de estado."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        # Solo se acepta el estado que sigue: sin retroceder ni saltarse estados
+        siguiente = FLUJO_ESTADOS[FLUJO_ESTADOS.index(pedido.estado) + 1]
+        if nuevo != siguiente:
+            raise ValidationError(
+                {
+                    "estado": f"El pedido está {pedido.get_estado_display()} y el siguiente "
+                    f"estado es {Pedido.Estado(siguiente).label}. "
+                    "No se puede retroceder ni saltarse estados."
+                }
+            )
+
+        pedido.estado = nuevo
         pedido.save(update_fields=["estado"])
         return Response(self.get_serializer(pedido).data)
