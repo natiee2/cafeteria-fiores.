@@ -94,7 +94,14 @@ export default function App() {
         />
         <Route
           path="/carrito"
-          element={protegida(<Carrito carrito={carrito} onCambiar={cambiarCantidad} />, 'cliente')}
+          element={protegida(
+            <Carrito
+              carrito={carrito}
+              onCambiar={cambiarCantidad}
+              onPedidoCreado={() => setCarrito([])}
+            />,
+            'cliente'
+          )}
         />
         <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, 'encargado')} />
         <Route path="*" element={<Navigate to="/" replace />} />
