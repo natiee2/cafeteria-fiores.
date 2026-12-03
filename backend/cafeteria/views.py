@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -94,10 +95,27 @@ class PedidoViewSet(
             "detalles__producto"
         )
         usuario = self.request.user
-        if usuario.is_staff:
-            return pedidos
-        # Un cliente solo "ve" sus pedidos: si pide uno ajeno, no existe para él (404)
-        return pedidos.filter(cliente=usuario)
+
+        if not usuario.is_staff:
+            # Un cliente solo "ve" sus pedidos: si pide uno ajeno, no existe para él (404)
+            pedidos = pedidos.filter(cliente=usuario)
+        elif self.action == "list":
+            # El encargado ve los pedidos de hoy, ordenados por hora de retiro
+            pedidos = pedidos.filter(fecha__date=timezone.localdate()).order_by(
+                "hora_retiro", "id"
+            )
+
+        # ?estado=pendiente | en_preparacion | listo | entregado | cancelado
+        if self.action == "list":
+            estado = self.request.query_params.get("estado")
+            if estado:
+                if estado not in Pedido.Estado.values:
+                    raise ValidationError(
+                        {"estado": "Estado no válido. Use: " + ", ".join(Pedido.Estado.values) + "."}
+                    )
+                pedidos = pedidos.filter(estado=estado)
+
+        return pedidos
 
     @action(detail=True, methods=["post"])
     @transaction.atomic  # todo o nada: o se cancela y se repone el stock, o no pasa nada
