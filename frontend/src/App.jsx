@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Login from './Login'
+import Catalogo from './Catalogo'
 import Menu from './Menu'
 import { apiFetch, cerrarSesion } from './api'
 
@@ -63,7 +64,7 @@ export default function App() {
             conSesion ? <Navigate to="/" replace /> : <Login onLogin={() => setConSesion(true)} />
           }
         />
-        <Route path="/" element={protegida(<p>Hola, {usuario?.username} ({usuario?.rol})</p>)} />
+        <Route path="/" element={protegida(<Catalogo />)} />
         <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, true)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
