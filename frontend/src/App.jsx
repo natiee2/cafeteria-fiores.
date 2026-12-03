@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Login from './Login'
 import Catalogo from './Catalogo'
 import Carrito from './Carrito'
+import Historial from './Historial'
 import Menu from './Menu'
 import { apiFetch, cerrarSesion } from './api'
 
@@ -103,6 +104,7 @@ export default function App() {
             'cliente'
           )}
         />
+        <Route path="/pedidos" element={protegida(<Historial />, 'cliente')} />
         <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, 'encargado')} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
