@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Login from './Login'
 import { apiFetch } from './api'
 
@@ -27,9 +28,30 @@ export default function App() {
       .catch(() => setError('No se pudo conectar con el servidor.'))
   }, [conSesion])
 
-  if (!conSesion) return <Login onLogin={() => setConSesion(true)} />
-  if (error) return <p role="alert">{error}</p>
-  if (!usuario) return <p>Cargando...</p>
+  // Exige sesión y, si se pide, el rol de encargado
+  function protegida(pagina, soloEncargado = false) {
+    if (!conSesion) return <Navigate to="/login" replace />
+    if (error) return <p role="alert">{error}</p>
+    if (!usuario) return <p>Cargando...</p>
+    if (soloEncargado && usuario.rol !== 'encargado') {
+      return <p role="alert">Acceso denegado: esta sección es solo para el encargado.</p>
+    }
+    return pagina
+  }
 
-  return <p>Hola, {usuario.username} ({usuario.rol})</p>
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            conSesion ? <Navigate to="/" replace /> : <Login onLogin={() => setConSesion(true)} />
+          }
+        />
+        <Route path="/" element={protegida(<p>Hola, {usuario?.username} ({usuario?.rol})</p>)} />
+        <Route path="/encargado" element={protegida(<p>Panel del encargado</p>, true)} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  )
 }
