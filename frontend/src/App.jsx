@@ -5,6 +5,7 @@ import Catalogo from './Catalogo'
 import Carrito from './Carrito'
 import Historial from './Historial'
 import Productos from './Productos'
+import PedidosHoy from './PedidosHoy'
 import Menu from './Menu'
 import { apiFetch, cerrarSesion } from './api'
 
@@ -108,6 +109,7 @@ export default function App() {
         <Route path="/pedidos" element={protegida(<Historial />, 'cliente')} />
                <Route path="/encargado" element={<Navigate to="/encargado/productos" replace />} />
         <Route path="/encargado/productos" element={protegida(<Productos />, 'encargado')} />
+                <Route path="/encargado/pedidos" element={protegida(<PedidosHoy />, 'encargado')} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
