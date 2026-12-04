@@ -17,9 +17,12 @@ class UsuarioSerializer(serializers.ModelSerializer):
         model = User
         fields = ["id", "username", "rol"]
 
-    def get_rol(self, usuario):
-        # El encargado es un usuario con is_staff; el resto son clientes
-        return "encargado" if usuario.is_staff else "cliente"
+    def get_rol(self, obj):
+        if obj.is_staff:
+            return "encargado"
+        if obj.groups.filter(name="barista").exists():
+            return "cliente"
+        
 
 
 class CategoriaSerializer(serializers.ModelSerializer):

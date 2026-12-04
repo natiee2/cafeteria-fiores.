@@ -1,9 +1,20 @@
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+SECRET_KEY = os.getenv("SECRET_KEY")
 import os
 from datetime import time, timedelta
 from pathlib import Path
 
 import dj_database_url
 from dotenv import load_dotenv
+from rest_framework.permissions import BasePermission
+
+class EsPersonal(BasePermission):
+    def has_permission(self, request, view):
+        return request.user and request.user.is_staff
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")

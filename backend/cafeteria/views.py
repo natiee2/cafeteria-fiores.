@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Categoria, Pedido, Producto
-from .permissions import EsEncargadoOSoloLectura
+from .permissions import EsEncargadoOSoloLectura, EsPersonal, es_personal
 from .serializers import (
     CategoriaSerializer,
     PedidoSerializer,
@@ -105,7 +105,7 @@ class PedidoViewSet(
         )
         usuario = self.request.user
 
-        if not usuario.is_staff:
+        if not es_personal(usuario):  # Cambiado de usuario.is_staff a es_personal(usuario)
             # Un cliente solo "ve" sus pedidos: si pide uno ajeno, no existe para él (404)
             pedidos = pedidos.filter(cliente=usuario)
         elif self.action == "list":
@@ -126,28 +126,44 @@ class PedidoViewSet(
 
         return pedidos
 
-    @action(detail=True, methods=["post"])
-    @transaction.atomic  # todo o nada: o se cancela y se repone el stock, o no pasa nada
-    def cancelar(self, request, pk=None):
-        pedido = self.get_object()  # 404 si el pedido no es del cliente
-        pedido = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    @action(
+        detail=True,
+        methods=["patch"],
+        url_path="estado",
+        permission_classes=[EsPersonal],  # Cambiado de IsAdminUser a EsPersonal
+    )
+    @transaction.atomic
+    def cambiar_estado(self, request, pk=None):
+        pedido = Pedido.objects.select_for_update().get(pk=self.get_object().pk)
+        nuevo = request.data.get("estado")
 
-        if pedido.estado != Pedido.Estado.PENDIENTE:
+        if nuevo not in Pedido.Estado.values:
+            raise ValidationError(
+                {"estado": "Estado no válido. Use: " + ", ".join(Pedido.Estado.values) + "."}
+            )
+
+        # Un pedido cancelado o entregado ya no cambia de estado
+        if pedido.estado not in FLUJO_ESTADOS or pedido.estado == FLUJO_ESTADOS[-1]:
             return Response(
                 {
-                    "detail": "Solo se puede cancelar un pedido Pendiente "
-                    f"(estado actual: {pedido.get_estado_display()})."
+                    "detail": f"El pedido está {pedido.get_estado_display()} "
+                    "y ya no puede cambiar de estado."
                 },
                 status=status.HTTP_409_CONFLICT,
             )
 
-        # Se repone el stock de cada producto del pedido
-        for detalle in pedido.detalles.all():
-            producto = Producto.objects.select_for_update().get(pk=detalle.producto_id)
-            producto.stock += detalle.cantidad
-            producto.save(update_fields=["stock"])
+        # Solo se acepta el estado que sigue: sin retroceder ni saltarse estados
+        siguiente = FLUJO_ESTADOS[FLUJO_ESTADOS.index(pedido.estado) + 1]
+        if nuevo != siguiente:
+            raise ValidationError(
+                {
+                    "estado": f"El pedido está {pedido.get_estado_display()} y el siguiente "
+                    f"estado es {Pedido.Estado(siguiente).label}. "
+                    "No se puede retroceder ni saltarse estados."
+                }
+            )
 
-        pedido.estado = Pedido.Estado.CANCELADO
+        pedido.estado = nuevo
         pedido.save(update_fields=["estado"])
         return Response(self.get_serializer(pedido).data)
 
