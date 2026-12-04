@@ -6,7 +6,7 @@ export default function Menu({ usuario, unidades, onSalir }) {
       <Link to="/">Inicio</Link>
       {usuario.rol === 'cliente' && <Link to="/carrito">Carrito ({unidades})</Link>}
       {usuario.rol === 'cliente' && <Link to="/pedidos">Mis pedidos</Link>}
-      {usuario.rol === 'encargado' && <Link to="/encargado">Encargado</Link>}
+      {usuario.rol === 'encargado' && <Link to="/encargado/productos">Productos</Link>}
       <span>{usuario.username} ({usuario.rol})</span>
       <button onClick={onSalir}>Cerrar sesión</button>
     </nav>
